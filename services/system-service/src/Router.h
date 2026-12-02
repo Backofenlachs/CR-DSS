@@ -17,12 +17,17 @@ private:
     // routes regestry: Method => path => handler
     std::unordered_map<std::string, std::unordered_map<std::string, Handler>> routes;
 
+    Router() = default;
 public:
-
-    Router& Router::instance() {
-        static Router r;
-        return r;
+    static Router& instance() {
+        // https://laristra.github.io/flecsi/src/developer-guide/patterns/meyers_singleton.html
+        static Router router;
+        return router;
     }
+
+    Router(const Router&) = delete;
+    Router& operator=(const Router&) = delete;
+
 
     void addGet(const std::string& path, Handler h) {
         this->routes["GET"][path] = h; 

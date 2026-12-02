@@ -7,10 +7,12 @@
 #include <cerrno>
 #include <array>
 #include <sys/time.h>
+#include <exception>
 
 #include "HttpRequest.h"
 #include "HttpResponse.h"
 #include "Router.h"
+#include "../public/routes.h"
 
 /**
  * POSIX-Socket-API basics:
@@ -21,9 +23,8 @@
  * close():     // gibt den socket-descriptor frei und leitet das schließen der eigentlichen netzwerverbindung ein.
  *
  * g++ command:
- * g++ -Wall -Wextra -Wpedantic src/main.cpp src/HttpRequest.cpp src/HttpResponse.cpp -o system-service
+ * g++ -Wall -Wextra -Wpedantic src/main.cpp src/HttpRequest.cpp src/HttpResponse.cpp src/Router.h public/routes.cpp -o system-service
  */
-
 
 
 enum class ReadResult {
@@ -151,7 +152,16 @@ int main() {
      * Vermutung: Dadurch denke ich können mehere programme einheitliche operationen benutzen. also könnten wir vielleicht den socket auch mit red() und write() ansprechen?
     */
 
+    try {
+        register_routes();
+    } catch (const std::exception& e) {
+        std::cerr << "Failed to initialize Router: " << e.what() << std::endl;
+        return 1;
+    }
 
+    auto& router = Router::instance();
+    std::cout << "Succesfully loaded Routes and Router \n<";
+    
     int server_fd = socket(AF_INET, SOCK_STREAM, 0); // 
     if (server_fd == -1) {
         std::cerr << "Failed to create socket\n";
