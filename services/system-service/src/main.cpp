@@ -304,11 +304,16 @@ int main() {
         std::cout << "=== REQUEST END ===" << std::endl;
 
         // TODO: Implement Router.dispatch here
-        const std::string body = R"({"status":"ok"})";
         HttpResponse response{};
-        response.status = 200;
-        response.body = body;
+        Router::DispatchResult dispatch_result = router.dispatch(request, response);
 
+        if (dispatch_result != Router::DispatchResult::Success) {
+            std::cout << "[Router]: Something went Wrong" << std::endl;
+        } else if (dispatch_result == Router::DispatchResult::HandlerError) {
+            std::cout << "[Router]: a Response is not possible - closing client connection" << std::endl;
+            close(client_fd);
+            continue;
+        }
 
         // ===== sending =====
         WriteResult write_result = write_data(client_fd, response.serialize());
