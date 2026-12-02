@@ -10,6 +10,7 @@
 
 #include "HttpRequest.h"
 #include "HttpResponse.h"
+#include "Router.h"
 
 /**
  * POSIX-Socket-API basics:
@@ -149,6 +150,7 @@ int main() {
      * C++ besitzt dabei nicht den gesammten Socket. Es besitzt legidlich einen descriptor mit dem es den sockel ansprechen kann.
      * Vermutung: Dadurch denke ich können mehere programme einheitliche operationen benutzen. also könnten wir vielleicht den socket auch mit red() und write() ansprechen?
     */
+
 
     int server_fd = socket(AF_INET, SOCK_STREAM, 0); // 
     if (server_fd == -1) {
@@ -299,8 +301,7 @@ int main() {
 
 
         // ===== sending =====
-        std::string response_string = response.serialize();
-        WriteResult write_result = write_data(client_fd, response_string);
+        WriteResult write_result = write_data(client_fd, response.serialize());
 
         if (write_result != WriteResult::Success) {
             std::cerr << "Failed to write response \n";
