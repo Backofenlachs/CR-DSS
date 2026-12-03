@@ -20,6 +20,7 @@ private:
     Router() = default;
 public:
     static Router& instance() {
+        // Meyers' Singelton pattern
         // https://laristra.github.io/flecsi/src/developer-guide/patterns/meyers_singleton.html
         static Router router;
         return router;
@@ -28,11 +29,13 @@ public:
     Router(const Router&) = delete;
     Router& operator=(const Router&) = delete;
 
-
     void addGet(const std::string& path, Handler h) {
         this->routes["GET"][path] = h; 
     }
 
+    void addPost(const std::string& path, Handler h) {
+        this->routes["POST"][path] = h;
+    }
 
     enum class DispatchResult {
         Success,            // Handler lief erfolgreich, Response gesetzt

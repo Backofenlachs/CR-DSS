@@ -5,28 +5,25 @@
 #include<vector>
 
 
-HttpRequest::ParseStatus HttpRequest::parse(const std::string& request_string, HttpRequest& request) {
+ParseStatus HttpRequest::parse(const std::string& request_string, HttpRequest& request) {
     HttpRequest parsed_request;
     std::unordered_map<std::string, std::string> parsed_headers;
+
+
+    // Check whether http message head is complete
+    size_t header_end = request_string.find("\r\n\r\n");
+    if (header_end == std::string::npos) {
+        return ParseStatus::Incomplete; // Vorerst einfach beenden wenn kein vollständiger header existiert
+    }
 
     size_t start = 0;
     size_t end = request_string.find("\r\n");
 
-    // Check whether http headers are complete
-    if (request_string.find("\r\n\r\n") == std::string::npos) {
-        return ParseStatus::Incomplete;
-    }
 
     size_t i = 0;
     size_t request_line_parts = 0;
     
-    while (end != std::string::npos) { // Request Loop
-
-
-        // Sobald eine leere Zeile ("\r\n\r\n") erreicht ist, endet der Header-Bereich
-        if (start == end) {
-            break;
-        }
+    while (end != std::string::npos && end <= header_end) { // reading header
 
         std::string line = request_string.substr(start, end - start);
 
@@ -96,8 +93,67 @@ HttpRequest::ParseStatus HttpRequest::parse(const std::string& request_string, H
         parsed_request.target.empty() || 
         parsed_request.version.empty()) {
         
-        return ParseStatus::BadRequest;
+        return ParseStatus::Invalid;
     }
+
+    // reading body
+    size_t body_start = header_end + 4;
+
+    auto it = parsed_request.headers.find("Content-Length");
+
+    if (it != parsed_request.headers.end()) {
+        
+        std::cout << "-- found content length\n";
+
+        // Parse and validate content-length
+        const std::string& value = it->second;
+
+        if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) {
+            return ParseStatus::Invalid;
+        }
+
+        int parsed_content_length;
+
+        try {
+            parsed_content_length = std::stoi(value);
+        } catch (const std::invalid_argument&) {
+            return ParseStatus::Invalid;
+        } catch (const std::out_of_range&) {
+            return ParseStatus::Invalid;
+        }
+
+        std::cout << "-- sucessfully converted " << std::endl;
+
+        if (parsed_content_length < 0) {
+            return ParseStatus::Invalid;
+        }
+        
+        if (parsed_content_length == 0) {
+            request = std::move(parsed_request);
+            return ParseStatus::Success;
+        }
+
+        std::cout << "-- bpoint 0" << std::endl;
+        std::cout << "-- request-size: " << request_string.size() << std::endl; 
+        std::cout << "-- body size: " << request_string.size() - body_start << std::endl; 
+        std::cout << "-- parsed_content_length: " << parsed_content_length << std::endl;
+
+
+
+        if (request_string.size() - body_start < static_cast<size_t>(parsed_content_length)) {
+            // validate - complete body request recieved
+            return ParseStatus::Incomplete;
+        }
+
+        std::cout << "-- bpoint 1" << std::endl;
+
+        parsed_request.body = request_string.substr(
+            body_start,
+            parsed_content_length
+        );  
+    }
+    
+    std::cout << "body" << parsed_request.body << std::endl ;
 
     request = std::move(parsed_request);
 

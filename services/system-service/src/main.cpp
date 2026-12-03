@@ -13,6 +13,7 @@
 #include "HttpResponse.h"
 #include "Router.h"
 #include "../public/routes.h"
+#include "ParseStatus.h"
 
 /**
  * POSIX-Socket-API basics:
@@ -24,15 +25,15 @@
  *
  * g++ command:
  * g++ -Wall -Wextra -Wpedantic src/main.cpp src/HttpRequest.cpp src/HttpResponse.cpp src/Router.h public/routes.cpp -o system-service
- */
-
+*/
 
 enum class ReadResult {
     Complete,   // Header vollständig gelesen
+    InvalidData,// Nachricht Syntax falsch
     TooLarge,   // Header überschreited größenlimit
     Closed,     // Client hat die Verbindung vorzeitig geschlossen
     Timeout,    // Der Empfang hat zu lange auf weitere Daten gewartet
-    Error       // Sonstiger Socket-Fehler
+    Error,      // Sonstiger Socket-Fehler
 };
 
 enum class WriteResult {
@@ -40,15 +41,17 @@ enum class WriteResult {
     Error
 };
 
+using Parser = std::function<ParseStatus(const std::string&)>;
 
-ReadResult readHttpHeaders (int client_fd, std::string& headers) {
-    // TODO: change function name to read_data
+using RequestObject = HttpRequest;
 
-    constexpr size_t MAX_HEADER_SIZE = 8192;   // 8 KiB
+ReadResult read_data (int client_fd, std::string& data, const Parser& parser) {
+
+    constexpr size_t MAX_DATA_SIZE = 8192;   // 8 KiB
 
     std::array<char, 1024> buffer{};
 
-    headers.clear();
+    data.clear();
 
     while (true) {
         ssize_t bytes_recieved = recv(
@@ -74,27 +77,25 @@ ReadResult readHttpHeaders (int client_fd, std::string& headers) {
             return ReadResult::Closed;
         }
 
-        headers.append(
+        if (static_cast<size_t>(bytes_recieved) > MAX_DATA_SIZE - data.size()) {
+            return ReadResult::TooLarge;
+        }
+
+
+        data.append(
             buffer.data(),
             static_cast<size_t>(bytes_recieved)
         );
 
-        // Check for end of http headerss
-        size_t header_end = headers.find("\r\n\r\n");
-
-        if (header_end != std::string::npos) {
-            size_t header_length = header_end + 4;
+        switch (parser(data)) {
+            case ParseStatus::Success:
+                return ReadResult::Complete;
             
-            if (header_length > MAX_HEADER_SIZE) {
-                return ReadResult::TooLarge;
-            }
-
-            headers.resize(header_length);
-            return ReadResult::Complete;
-        }
-
-        if (headers.size() > MAX_HEADER_SIZE) {
-            return ReadResult::TooLarge;
+            case ParseStatus::Invalid:
+                return ReadResult::InvalidData;
+            
+            case ParseStatus::Incomplete:
+                continue;   // noch nicht alle Daten empfangen => weitere daten aus dem Socket-Empfangsbuffer holen
         }
     }
 }
@@ -178,7 +179,7 @@ int main() {
     std::cout << "sin_family: " << address.sin_family << std::endl;
     address.sin_port = htons(8081);
     std::cout << "sin_port " << ntohs(address.sin_port) << std::endl;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // INADDR_ANY entspreicht 0.0.0.0 
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // INADDR_ANY entspricht 0.0.0.0 
     std::cout << "s_addr " << ntohl(address.sin_addr.s_addr) << std::endl;
 
     // Bind socket to address
@@ -255,17 +256,21 @@ int main() {
         }
 
         // ===== reading =====
-        std::string request_headers;
+        std::string request_data;
+        HttpRequest request;
 
-        ReadResult result = readHttpHeaders(
+        ReadResult result = read_data(
             client_fd,
-            request_headers
+            request_data,
+            [&request](const std::string& data) {           // die Signatur des alias "Parser" funktioniert und wir können gleichzeitig das resquest object manipulieren.
+                return HttpRequest::parse(data, request); 
+            }
         );
 
         if (result != ReadResult::Complete) {
             switch (result) {
                 case ReadResult::TooLarge:
-                    std::cerr << "HTTP headers too large" << std::endl;
+                    std::cerr << "Received Data outrun the maximum Byte Limit" << std::endl;
                     break;
                 
                 case ReadResult::Closed:
@@ -285,18 +290,8 @@ int main() {
             continue;
         }
 
-        std::cout << "Complete HTTP headers received: " << std::endl;
-        HttpRequest request;
-        HttpRequest::ParseStatus parse_status = HttpRequest::parse(request_headers, request);
-        
-        if (parse_status != HttpRequest::ParseStatus::Success) {
-            std::cerr << "Failed to parse HTTP request\n";
-            close(client_fd);
-            continue;
-        }
 
-
-        std::cout << "=== REQUEST START (" << request_headers.size() << " Bytes) ===\n";
+        std::cout << "=== REQUEST START (" << request_data.size() << " Bytes) ===\n";
         std::cout << request.method << " " << request.target << " " << request.version << std::endl;
         for (const auto& [k, v] : request.headers) {
             std::cout << k << " => " << v << "\n";
