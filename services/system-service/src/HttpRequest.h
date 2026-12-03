@@ -18,6 +18,9 @@ struct HttpRequest {
     std::unordered_map<std::string, std::string> headers;
 
 
+    std::string get_content_type();
+    ssize_t get_content_length();
+
     static ParseStatus parse(const std::string& request_string, HttpRequest& request);
 };
 

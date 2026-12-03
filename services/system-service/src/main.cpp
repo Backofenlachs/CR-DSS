@@ -24,7 +24,7 @@
  * close():     // gibt den socket-descriptor frei und leitet das schließen der eigentlichen netzwerverbindung ein.
  *
  * g++ command:
- * g++ -Wall -Wextra -Wpedantic src/main.cpp src/HttpRequest.cpp src/HttpResponse.cpp src/Router.h public/routes.cpp -o system-service
+ * g++ -Wall -Wextra -Wpedantic src/main.cpp src/HttpRequest.cpp src/HttpResponse.cpp src/Router.h src/ParseStatus.h public/routes.cpp -o system-service
 */
 
 enum class ReadResult {
@@ -150,7 +150,6 @@ int main() {
      * 3 => socket => Kernel-Opjekt TCP Socket (daher wird diese descriptor number auf den meisten linux geräten 3 sein)
      * 
      * C++ besitzt dabei nicht den gesammten Socket. Es besitzt legidlich einen descriptor mit dem es den sockel ansprechen kann.
-     * Vermutung: Dadurch denke ich können mehere programme einheitliche operationen benutzen. also könnten wir vielleicht den socket auch mit red() und write() ansprechen?
     */
 
     try {

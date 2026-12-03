@@ -4,6 +4,37 @@
 #include<sstream>
 #include<vector>
 
+std::string HttpRequest::get_content_type() {
+    auto it = this->headers.find("content-type");
+
+    if (it == this->headers.end()) {
+        return "application/octet-stream";
+    }
+
+    return it->second;
+}
+
+ssize_t HttpRequest::get_content_length() {
+    auto it = this->headers.find("content-length");
+
+    if (it == this->headers.end()) {
+        return 0;
+    }
+
+    const std::string& value = it->second;
+
+    if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) {
+        return -1;
+    }
+
+    try {
+        return std::stoi(value);
+    } catch (const std::invalid_argument&) {
+        return -1;
+    } catch (const std::out_of_range&) {
+        return -1;
+    }
+}
 
 ParseStatus HttpRequest::parse(const std::string& request_string, HttpRequest& request) {
     HttpRequest parsed_request;
@@ -60,6 +91,11 @@ ParseStatus HttpRequest::parse(const std::string& request_string, HttpRequest& r
                         key.pop_back();
                     }
 
+                    // normalize headers to lowercase
+                    for (char& c : key) {
+                        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    }
+
                     parsed_headers[key] = "";
                 } else {
                     if (!parsed_headers[key].empty()) {
@@ -99,62 +135,26 @@ ParseStatus HttpRequest::parse(const std::string& request_string, HttpRequest& r
     // reading body
     size_t body_start = header_end + 4;
 
-    auto it = parsed_request.headers.find("Content-Length");
+    ssize_t parsed_content_length = parsed_request.get_content_length();
 
-    if (it != parsed_request.headers.end()) {
-        
-        std::cout << "-- found content length\n";
+    if (parsed_content_length < 0) {
+        return ParseStatus::Invalid;
+    }
 
-        // Parse and validate content-length
-        const std::string& value = it->second;
-
-        if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) {
-            return ParseStatus::Invalid;
-        }
-
-        int parsed_content_length;
-
-        try {
-            parsed_content_length = std::stoi(value);
-        } catch (const std::invalid_argument&) {
-            return ParseStatus::Invalid;
-        } catch (const std::out_of_range&) {
-            return ParseStatus::Invalid;
-        }
-
-        std::cout << "-- sucessfully converted " << std::endl;
-
-        if (parsed_content_length < 0) {
-            return ParseStatus::Invalid;
-        }
-        
-        if (parsed_content_length == 0) {
-            request = std::move(parsed_request);
-            return ParseStatus::Success;
-        }
-
-        std::cout << "-- bpoint 0" << std::endl;
-        std::cout << "-- request-size: " << request_string.size() << std::endl; 
-        std::cout << "-- body size: " << request_string.size() - body_start << std::endl; 
-        std::cout << "-- parsed_content_length: " << parsed_content_length << std::endl;
-
-
+    if (parsed_content_length > 0) {
 
         if (request_string.size() - body_start < static_cast<size_t>(parsed_content_length)) {
-            // validate - complete body request recieved
+            // validate - not complete body request recieved
             return ParseStatus::Incomplete;
         }
-
-        std::cout << "-- bpoint 1" << std::endl;
 
         parsed_request.body = request_string.substr(
             body_start,
             parsed_content_length
         );  
     }
-    
-    std::cout << "body" << parsed_request.body << std::endl ;
 
+    // return sucess with no or complete content body
     request = std::move(parsed_request);
 
     return ParseStatus::Success;
