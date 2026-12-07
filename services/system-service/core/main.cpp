@@ -8,9 +8,9 @@
 #include <sys/time.h>
 #include <exception>
 
-#include "HttpRequest.h"
-#include "HttpResponse.h"
-#include "Router.h"
+#include "http/Request.h"
+#include "http/Response.h"
+#include "http/Router.h"
 #include "../src/routes.h"
 #include "network/SocketIO.h"
 
@@ -23,7 +23,7 @@
  * close():     // gibt den socket-descriptor frei und leitet das schließen der eigentlichen netzwerverbindung ein.
  *
  * g++ command:
- * g++ -Wall -Wextra -Wpedantic core/main.cpp core/network/SocketIO.cpp core/HttpRequest.cpp core/HttpResponse.cpp core/Router.h core/ParseStatus.h src/routes.cpp -o system-service
+ * g++ -Wall -Wextra -Wpedantic core/main.cpp core/network/SocketIO.cpp core/Request.cpp core/http/Response.cpp core/Router.h core/ParseStatus.h src/routes.cpp -o system-service
 */
 
 int main() {
@@ -51,7 +51,7 @@ int main() {
         return 1;
     }
 
-    auto& router = Router::instance();
+    auto& router = core::http::Router::instance();
     std::cout << "Succesfully loaded Routes and Router \n<";
     
     int server_fd = socket(AF_INET, SOCK_STREAM, 0); // 
@@ -148,13 +148,13 @@ int main() {
 
         // ===== reading =====
         std::string request_data;
-        HttpRequest request;
+        core::http::Request request;
 
         core::network::ReadResult result = core::network::read_data(
             client_fd,
             request_data,
             [&request](const std::string& data) {           // die Signatur des alias "Parser" funktioniert und wir können gleichzeitig das resquest object manipulieren.
-                return HttpRequest::parse(data, request); 
+                return core::http::Request::parse(data, request); 
             }
         );
 
@@ -190,12 +190,12 @@ int main() {
         std::cout << "=== REQUEST END ===" << std::endl;
 
         // TODO: Implement Router.dispatch here
-        HttpResponse response{};
-        Router::DispatchResult dispatch_result = router.dispatch(request, response);
+        core::http::Response response{};
+        core::http::Router::DispatchResult dispatch_result = router.dispatch(request, response);
 
-        if (dispatch_result != Router::DispatchResult::Success) {
+        if (dispatch_result !=  core::http::Router::DispatchResult::Success) {
             std::cout << "[Router]: Something went Wrong" << std::endl;
-        } else if (dispatch_result == Router::DispatchResult::HandlerError) {
+        } else if (dispatch_result ==  core::http::Router::DispatchResult::HandlerError) {
             std::cout << "[Router]: a Response is not possible - closing client connection" << std::endl;
             close(client_fd);
             continue;
