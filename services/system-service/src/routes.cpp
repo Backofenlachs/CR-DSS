@@ -1,6 +1,6 @@
-#include "../src/Router.h"
-#include "../src/HttpRequest.h"
-#include "../src/HttpResponse.h"
+#include "../core/Router.h"
+#include "../core/HttpRequest.h"
+#include "../core/HttpResponse.h"
 
 void register_routes() {
     auto& router = Router::instance();

@@ -4,16 +4,15 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <string>
-#include <cerrno>
-#include <array>
+
 #include <sys/time.h>
 #include <exception>
 
 #include "HttpRequest.h"
 #include "HttpResponse.h"
 #include "Router.h"
-#include "../public/routes.h"
-#include "ParseStatus.h"
+#include "../src/routes.h"
+#include "network/SocketIO.h"
 
 /**
  * POSIX-Socket-API basics:
@@ -24,130 +23,8 @@
  * close():     // gibt den socket-descriptor frei und leitet das schließen der eigentlichen netzwerverbindung ein.
  *
  * g++ command:
- * g++ -Wall -Wextra -Wpedantic src/main.cpp src/HttpRequest.cpp src/HttpResponse.cpp src/Router.h src/ParseStatus.h public/routes.cpp -o system-service
+ * g++ -Wall -Wextra -Wpedantic core/main.cpp core/network/SocketIO.cpp core/HttpRequest.cpp core/HttpResponse.cpp core/Router.h core/ParseStatus.h src/routes.cpp -o system-service
 */
-
-enum class ReadResult {
-    Complete,   // Header vollständig gelesen
-    InvalidData,// Nachricht Syntax falsch
-    TooLarge,   // Header überschreited größenlimit
-    Closed,     // Client hat die Verbindung vorzeitig geschlossen
-    Timeout,    // Der Empfang hat zu lange auf weitere Daten gewartet
-    Error,      // Sonstiger Socket-Fehler
-};
-
-enum class WriteResult {
-    Success,    // Alle Bytes wurden erfolgreich an den Socket üergeben.
-    Closed,     // Die Verbindung ist nicht mehr zum Schreiben verfügbar.
-    Timeout,    // Das Schreiben konnte nicht innerhalb der vorgesehenen Zeit fortgesetzt werden.
-    Error       // Ein sonstiger Socket- oder Systemfehler ist aufgetreten.
-};
-
-using Parser = std::function<ParseStatus(const std::string&)>;
-
-ReadResult read_data(int client_fd, std::string& data, const Parser& parser) {
-
-    constexpr size_t MAX_DATA_SIZE = 8192;   // 8 KiB
-
-    std::array<char, 1024> buffer{};
-
-    data.clear();
-
-    while (true) {
-        ssize_t bytes_recieved = recv(
-            client_fd,
-            buffer.data(),
-            buffer.size(),
-            0
-        );
-
-        if (bytes_recieved == -1) {
-            if (errno == EINTR) {
-                continue;
-            }
-
-            if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                return ReadResult::Timeout;
-            }
-
-            return ReadResult::Error;
-        }
-
-        if (bytes_recieved == 0) {
-            return ReadResult::Closed;
-        }
-
-        if (static_cast<size_t>(bytes_recieved) > MAX_DATA_SIZE - data.size()) {
-            return ReadResult::TooLarge;
-        }
-
-
-        data.append(
-            buffer.data(),
-            static_cast<size_t>(bytes_recieved)
-        );
-
-        switch (parser(data)) {
-            case ParseStatus::Success:
-                return ReadResult::Complete;
-            
-            case ParseStatus::Invalid:
-                return ReadResult::InvalidData;
-            
-            case ParseStatus::Incomplete:
-                continue;   // noch nicht alle Daten empfangen => weitere daten aus dem Socket-Empfangsbuffer holen
-        }
-    }
-}
-
-WriteResult write_data(int client_fd, const std::string& data) {
-
-    size_t total_sent = 0;
-
-    while (total_sent < data.size()) {
-
-        const ssize_t bytes_sent = send(
-            client_fd,
-            data.data() + total_sent,
-            data.size() - total_sent,
-            MSG_NOSIGNAL
-        );
-
-        if (bytes_sent == -1) {
-
-            // socket errors
-            // https://man7.org/linux/man-pages/man2/send.2.html#ERRORS
-
-            switch (errno) {
-                case EINTR:
-                    continue;
-
-                case EPIPE:
-                case ECONNRESET:
-                case ENOTCONN:
-                    return WriteResult::Closed;
-
-                case EAGAIN:
-                case ETIMEDOUT:
-                    return WriteResult::Timeout;
-
-                default:
-                    return WriteResult::Error;
-            }
-        }
-
-        if (bytes_sent == 0) {
-            std::cerr << "No bytes sent\n";
-            return WriteResult::Error;
-        }
-
-        total_sent += static_cast<size_t>(bytes_sent);
-    }
-
-    std::cout << "Sent " << total_sent << " bytes\n";
-
-    return WriteResult::Success;
-}
 
 int main() {
     /*
@@ -273,7 +150,7 @@ int main() {
         std::string request_data;
         HttpRequest request;
 
-        ReadResult result = read_data(
+        core::network::ReadResult result = core::network::read_data(
             client_fd,
             request_data,
             [&request](const std::string& data) {           // die Signatur des alias "Parser" funktioniert und wir können gleichzeitig das resquest object manipulieren.
@@ -281,17 +158,17 @@ int main() {
             }
         );
 
-        if (result != ReadResult::Complete) {
+        if (result != core::network::ReadResult::Complete) {
             switch (result) {
-                case ReadResult::TooLarge:
+                case core::network::ReadResult::TooLarge:
                     std::cerr << "Received Data outrun the maximum Byte Limit" << std::endl;
                     break;
                 
-                case ReadResult::Closed:
+                case core::network::ReadResult::Closed:
                     std::cerr << "Client closed connection" << std::endl;
                     break;
                 
-                case ReadResult::Timeout:
+                case core::network::ReadResult::Timeout:
                     std::cerr << "Request timeout" << std::endl;
                     break;
 
@@ -325,21 +202,21 @@ int main() {
         }
 
         // ===== sending =====
-        WriteResult write_result = write_data(client_fd, response.serialize());
+        core::network::WriteResult write_result = core::network::write_data(client_fd, response.serialize());
 
         switch (write_result) {
-            case WriteResult::Success:
+            case core::network::WriteResult::Success:
                 break;
             
-            case WriteResult::Closed:
+            case core::network::WriteResult::Closed:
                 std::cerr << "Connection closed during response\n";
                 break;
 
-            case WriteResult::Timeout:
+            case core::network::WriteResult::Timeout:
                 std::cerr << "Response timed out\n";
                 break;
 
-            case WriteResult::Error:
+            case core::network::WriteResult::Error:
                 std::cout << "Failed to write response\n";
                 break;
         }
