@@ -1,16 +1,28 @@
 #include "HttpResponse.h"
+#include <array>
 
 std::string HttpResponse::serialize() const {
-    
+
     // TODO: Validate HTTP response fields before serialization.
     // TODO: Resolve status reason phrase based on HTTP status code.
 
-    std::string res = version + " " + std::to_string(status) + " OK\r\n";
-    res += "Content-Type: " + content_type + "\r\n";
-    res += "Content-Length: " + std::to_string(body.size()) + "\r\n";
-    res += "Connection: close\r\n";
+    std::string status_line =
+        version + " " + std::to_string(this->status) + " OK\r\n";
+
+    std::array<std::string, 3> header_fields = {
+        "Content-Type: " + this->content_type,
+        "Content-Length: " + std::to_string(this->body.size()),
+        "Connection: close"
+    };
+
+    std::string res = status_line;
+
+    for (const auto& field : header_fields) {
+        res += field + "\r\n";
+    }
+
     res += "\r\n";
-    res += body;
+    res += this->body;
 
     return res;
 }

@@ -37,15 +37,15 @@ enum class ReadResult {
 };
 
 enum class WriteResult {
-    Success,
-    Error
+    Success,    // Alle Bytes wurden erfolgreich an den Socket üergeben.
+    Closed,     // Die Verbindung ist nicht mehr zum Schreiben verfügbar.
+    Timeout,    // Das Schreiben konnte nicht innerhalb der vorgesehenen Zeit fortgesetzt werden.
+    Error       // Ein sonstiger Socket- oder Systemfehler ist aufgetreten.
 };
 
 using Parser = std::function<ParseStatus(const std::string&)>;
 
-using RequestObject = HttpRequest;
-
-ReadResult read_data (int client_fd, std::string& data, const Parser& parser) {
+ReadResult read_data(int client_fd, std::string& data, const Parser& parser) {
 
     constexpr size_t MAX_DATA_SIZE = 8192;   // 8 KiB
 
@@ -102,36 +102,51 @@ ReadResult read_data (int client_fd, std::string& data, const Parser& parser) {
 
 WriteResult write_data(int client_fd, const std::string& data) {
 
-    size_t total_send = 0;
+    size_t total_sent = 0;
 
-    while (total_send < data.size()) {
-        ssize_t bytes_send = send(
+    while (total_sent < data.size()) {
+
+        const ssize_t bytes_sent = send(
             client_fd,
-            data.data() + total_send,
-            data.size() - total_send,
+            data.data() + total_sent,
+            data.size() - total_sent,
             MSG_NOSIGNAL
         );
 
-        if (bytes_send == -1) {
-            if(errno == EINTR) {
-                continue;
+        if (bytes_sent == -1) {
+
+            // socket errors
+            // https://man7.org/linux/man-pages/man2/send.2.html#ERRORS
+
+            switch (errno) {
+                case EINTR:
+                    continue;
+
+                case EPIPE:
+                case ECONNRESET:
+                case ENOTCONN:
+                    return WriteResult::Closed;
+
+                case EAGAIN:
+                case ETIMEDOUT:
+                    return WriteResult::Timeout;
+
+                default:
+                    return WriteResult::Error;
             }
+        }
 
-            std::perror("send");
+        if (bytes_sent == 0) {
+            std::cerr << "No bytes sent\n";
             return WriteResult::Error;
         }
 
-        if (bytes_send == 0) {
-            std::cerr << "No bytes send" << std::endl;
-            return WriteResult::Error;
-        }
-
-        total_send += static_cast<size_t>(bytes_send);
+        total_sent += static_cast<size_t>(bytes_sent);
     }
 
-    std::cout << "Sent " << total_send << " bytes" << std::endl;
-    return WriteResult::Success;
+    std::cout << "Sent " << total_sent << " bytes\n";
 
+    return WriteResult::Success;
 }
 
 int main() {
@@ -312,10 +327,21 @@ int main() {
         // ===== sending =====
         WriteResult write_result = write_data(client_fd, response.serialize());
 
-        if (write_result != WriteResult::Success) {
-            std::cerr << "Failed to write response \n";
-            close(client_fd);
-            continue;
+        switch (write_result) {
+            case WriteResult::Success:
+                break;
+            
+            case WriteResult::Closed:
+                std::cerr << "Connection closed during response\n";
+                break;
+
+            case WriteResult::Timeout:
+                std::cerr << "Response timed out\n";
+                break;
+
+            case WriteResult::Error:
+                std::cout << "Failed to write response\n";
+                break;
         }
 
         close(client_fd);

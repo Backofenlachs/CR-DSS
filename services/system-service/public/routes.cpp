@@ -20,6 +20,7 @@ void register_routes() {
     router.addPost("/status", [](const HttpRequest& request, HttpResponse& response) {
         response.status = 200;
         response.content_type = "application/json";
-        response.body = R"({"Post-body":""}\n)" + request.body;
+        response.body = R"({"Post-body":""})" + request.body;
     });
 }
+
