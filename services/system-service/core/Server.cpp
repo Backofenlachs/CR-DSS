@@ -7,7 +7,6 @@
 #include <string>
 
 #include <sys/time.h>
-#include <exception>
 
 #include "http/Request.h"
 #include "http/Response.h"
@@ -44,7 +43,6 @@ namespace core {
         * 2 => standard error
         * 3 => socket => Kernel-Opjekt TCP Socket (daher wird diese descriptor number auf den meisten linux geräten 3 sein)
         * 
-        * C++ besitzt dabei nicht den gesammten Socket. Es besitzt legidlich einen descriptor mit dem es den sockel ansprechen kann.
         */
 
         
