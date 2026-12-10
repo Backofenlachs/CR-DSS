@@ -1,0 +1,44 @@
+notiz: TODO: ADR responsibility Question: sollten read_request und write_response. die http dto's kriegen oder die bereits gepaarsten und serailized raw strings?
+die vollen objecte:
+Vorteile:
+- weniger code in der main loop.
+- read und write sind für httpresponse und request die natürlichen orte
+
+nachteile:
+- mehr verantwortung pro funktion
+- weniger trennung
+
+ich würde es an folgendem aus machen.: wenn die ReadResultStatus und WriteRsultStatus komplett eigene status codes und fachlich unabhängig von den parseSTatus und serializestatus sind. dann trennen.
+
+Beispiel: ReadResult und HttpRequest::ParseStatus
+    
+enum class ParseStatus {
+    Success,
+    BadRequest,
+    Incomplete
+};
+
+enum class ReadResult {
+    Complete,   // Header vollständig gelesen => eigentlich ein bruch der trennugn die gleich eingeführt wird. weil es  eine minimal http protokoll grezen kennt nähmlich \r\n\r\n => header ende.
+    TooLarge,   // Header überschreited größenlimit
+    Closed,     // Client hat die Verbindung vorzeitig geschlossen
+    Timeout,    // Der Empfang hat zu lange auf weitere Daten gewartet
+    Error       // Sonstiger Socket-Fehler
+};
+
+ich würde sagen das read_resposne und write_request jeweils unterschiedliche verantwortungen sind.
+
+und also das parsing und serializing von der main loop orchestriert wird. so haben wir klare verantwortlichkeiten.
+die write und read funktionen sind dabei die direkte schnittstelle zur socket api und kreigt daher die string darstellung.
+=> erhöt testbarkeit
+=> trennung der componenten
+
+=> Problem: rein auf read_request ebene kann man nicht zuverlässig festellen. ob ein object vollständig übertragen wurde oder nicht. 
+=> hier müsste man dann tehoretisch in der main loop read_request -> parse -> wenn incomplete -> read_request ...
+=> umbenennung auf read_data() und write_data() dann? dann könnte man in zukunft sogar protokolle austauschen. wenn dann demensprechend router und so passen.
+Hypotetische Idee => eigenes Protokoll in zukunft.
+
+
+Ziel:
+Wir tuen das verarbeiten von daten. REQEUST / RESPONSE sowie das Prototkoll und Parser möglichst austauschbar voneinander gestalten.
+so das man in zukunft theoretisch ein eigenes Protokoll schreiben könnte.
