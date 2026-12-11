@@ -7,7 +7,7 @@ from services.scoring_service import ScoringService
 
 from dependency.metric_dependency_resolver import MetricDependencyResolver
 
-if __name__ == "__main__":
+def run_score(features: dict) -> dict:
     # Services
     io = IOHandler()
     calc = CalculationService()

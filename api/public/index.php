@@ -37,7 +37,8 @@ $app->post('/api/risk-assessment', function (Request $request, Response $respons
         throw new Exception('Writing data Failed');
     }
 
-    exec('python3 ../../src/main.py '.escapeshellarg($applicantId), $output_array, $exicCode);
+    exec('python3 ../../services/scoring-service/main.py '.escapeshellarg($applicantId), $output_array, $exicCode);
+
     // ========== Loan Result ==========
     $resultFileName = $applicantId.'_loan-result.json';
     
@@ -83,7 +84,8 @@ function enrichApplicantData(array $data, string $applicantId): array {
 }   
 
 
-// TEMP: UUIDv4 for applicant id to await raceConditions
+// TEMP: UUIDv4 implementation
+// TODO: switch to UUIDv7
 function createAPLID() {
     $uuidv4 = sprintf( '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
         random_int(0, 0xffff),
