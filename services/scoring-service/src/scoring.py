@@ -7,7 +7,7 @@ from services.scoring_service import ScoringService
 
 from dependency.metric_dependency_resolver import MetricDependencyResolver
 
-def run_score(features: dict) -> dict:
+def run_score(data: dict) -> dict:
     # Services
     io = IOHandler()
     calc = CalculationService()
@@ -16,12 +16,12 @@ def run_score(features: dict) -> dict:
 
     APLID = sys.argv[1] # ApplicantId
 
-    data_dir = Path(__file__).resolve().parent.parent / 'data'
-    loan_request_file = APLID  + '_loan-request.json'
-    loan_result_file = APLID + '_loan-result.json'
+    #data_dir = Path(__file__).resolve().parent.parent / 'data'
+    #loan_request_file = APLID  + '_loan-request.json'
+    #loan_result_file = APLID + '_loan-result.json'
 
     # read Input
-    APPLICANT_DATA = io.json_IO_read(data_dir / loan_request_file);  
+    APPLICANT_DATA = data  
 
     # validate and select Scoring Model
     score.select(APPLICANT_DATA["scoring_model"])
@@ -56,5 +56,6 @@ def run_score(features: dict) -> dict:
     }
 
     # Write Output
-    io.json_IO_write(data_dir / loan_result_file, applicant_result)
-    print(f"Risk Assessment Decision: {SCORE_RESULT}")    
+    print(f"Risk Assessment Decision: {SCORE_RESULT}")      
+
+    return applicant_result

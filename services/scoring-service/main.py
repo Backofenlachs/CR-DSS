@@ -9,8 +9,8 @@ async def root():
     return "Welcome to the scoring-service"
 
 @app.post("/evaluate")
-async def score(req: dict): # TODO: change to ScoreRequest
-    
-    result = run_score(req)
+async def score(data: dict): # TODO: change to ScoreRequest
+
+    result = run_score(data)
 
     return result

@@ -4,6 +4,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Factory\AppFactory;
 
+use GuzzleHttp\Client;
+
 require __DIR__ . '/../vendor/autoload.php';
 
 $app = AppFactory::create();
@@ -14,48 +16,40 @@ $app->get('/', function (Request $request, Response $response): Response {
 
     return $response;
 });
-
 $app->post('/api/risk-assessment', function (Request $request, Response $response): Response {
     $body = json_decode((string) $request->getBody(), true);
-
-    $applicantData = $body['data'];
-    // error_log(print_r($applicantData, true));
+    $applicantData = $body['data'] ?? [];
 
     $applicantId = createAPLID();
-    $dataDir = '../../data/';
-
-    // ========== Loan Request ==========
-    $requestFileName = $applicantId.'_loan-request.json';
-
     $finalApplicantData = enrichApplicantData($applicantData, $applicantId);
-    $jsonData = json_encode($finalApplicantData, JSON_PRETTY_PRINT);    // data in jsonData formating
-    
 
     try {
-        file_put_contents($dataDir.$requestFileName, $jsonData); 
-    } catch(Throwable $th) {
-        throw new Exception('Writing data Failed');
+        $client = new Client();
+
+        $scoring_response = $client->request('POST', 'http://localhost:8082/evaluate', [
+            'headers' => [
+                'Accept' => 'application/json',
+            ],
+            'json' => $finalApplicantData
+        ]);
+
+        $scoring_body = (string) $scoring_response->getBody();
+
+        $scoring_result = json_decode($scoring_body, true);
+
+    } catch (\Throwable $th) {
+        error_log('Scoring-Request fehlgeschlagen: ' . $th->getMessage());
+        throw new \Exception('Writing data failed: ' . $th->getMessage());
     }
 
-    exec('python3 ../../services/scoring-service/main.py '.escapeshellarg($applicantId), $output_array, $exicCode);
-
-    // ========== Loan Result ==========
-    $resultFileName = $applicantId.'_loan-result.json';
-    
-    try {
-        $jsonResultData = file_get_contents($dataDir.$resultFileName);
-    } catch(Throwable $th) {
-        throw new Exception('Reading result Data Failed');
-    }
-    $resultContent = json_decode($jsonResultData);
-
+    error_log($scoring_body);
 
     $data = [
         'meta' => [
-            'success' => true,
+            'success'   => true,
             'timestamp' => date(DATE_ATOM)
         ],
-        'data' => $resultContent
+        'data' => $scoring_result 
     ];
 
     $response->getBody()->write(json_encode($data));
