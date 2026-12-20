@@ -4,7 +4,12 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PID_DIR="$(mktemp -d)"
-PORT="${PORT:-8080}"
+
+FRONTEND_PORT="${FRONTEND_PORT:-5000}"
+API_PORT="${API_PORT:-8000}"
+SYSTEM_SERVICE_PORT="${SYSTEM_SERVICE_PORT:-8081}" # do not change. hardcoded in system-service
+SCORING_SERVICE_PORT="${SCORING_SERVICE_PORT:-8082}"
+
 
 # Cleanup background processes
 cleanup() {
@@ -43,7 +48,6 @@ start_in_terminal() {
         ' bash "$pid_file" "$working_dir" "$@"
     )
 
-    echo "Starting $name..."
 
     if command -v gnome-terminal &>/dev/null; then
         gnome-terminal --title="$name" -- "${cmd[@]}" &
@@ -61,7 +65,6 @@ start_in_terminal() {
         echo "No terminal found - starting $name in background."
         "${cmd[@]}" &
     fi
-
     # Wait until the process group ID is available
     for ((i = 0; i < 50; i++)); do
         [[ -s "$pid_file" ]] && return 0
@@ -72,6 +75,20 @@ start_in_terminal() {
     return 1
 }
 
+
+# Start Python Scoring Service on port 8082
+start_scoring_service() {
+    echo "Starting CR-DSS | Scoring Service | Port $SCORING_SERVICE_PORT..."
+
+    start_in_terminal \
+        "CR-DSS | Scoring Service" \
+        "$ROOT_DIR/services/scoring-service" \
+        bash -c '
+            source .venv/bin/activate
+            export PYTHONPATH=src
+            exec uvicorn main:app --port "$1" --reload
+        ' bash "$SCORING_SERVICE_PORT"
+}
 
 # Build and start System-Service on port 8081
 start_system_service() {
@@ -91,6 +108,9 @@ start_system_service() {
             -o system-service
     )
 
+
+    echo "Starting CR-DSS | System Service | Port $SYSTEM_SERVICE_PORT..."
+
     start_in_terminal \
         "CR-DSS | System Service" \
         "$ROOT_DIR/services/system-service" \
@@ -102,10 +122,13 @@ start_system_service() {
 
 # Start PHP API development server on port 8000
 start_api_server() {
+
+    echo "Starting CR-DSS | API | Port $API_PORT..."
+
     start_in_terminal \
         "CR-DSS | API" \
         "$ROOT_DIR/api" \
-        php -S localhost:8000 -t public
+        php -S localhost:$API_PORT -t public
 
     API_WATCH_PID=$!
 }
@@ -113,6 +136,9 @@ start_api_server() {
 
 # Start frontend development server
 start_frontend() {
+
+    echo "Starting CR-DSS | Frontend | Port $FRONTEND_PORT..."
+    
     start_in_terminal \
         "CR-DSS | Frontend" \
         "$ROOT_DIR" \
@@ -138,14 +164,16 @@ start_frontend() {
                 --startPath "/frontend/" \
                 --port "$1" \
                 --logLevel debug
-        ' bash "$PORT"
+        ' bash "$FRONTEND_PORT"
 
     FRONTEND_WATCH_PID=$!
 }
 
 
+
 # Start
 start_system_service
+start_scoring_service
 start_api_server
 start_frontend
 
