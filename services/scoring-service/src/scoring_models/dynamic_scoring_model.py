@@ -30,7 +30,7 @@ class DynamicScoringModel:
 
         self.config = config
 
-        self.REQUIRED_DATA = config["required_data"]
+        self.REQUIRED_DATA = config["required_fields"]
 
         pass
 

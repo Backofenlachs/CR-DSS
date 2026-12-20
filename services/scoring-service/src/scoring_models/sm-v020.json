@@ -1,0 +1,100 @@
+{
+    "type": "scoring_model_configuration",
+
+    "name": "Scoring Model 2",
+    "id": "sm-v020",
+
+    "required_fields": [
+        "employment_months",
+        "age",
+        "total_dti",
+        "residual_income_after_loan",
+        "reserve_coverage_months"
+    ],
+
+    "validations": [
+        { "field": "age", "operator": "<", "value": 0, "error": "age can not be negativ" },
+        { "field": "total_dti", "operator": "<", "value": 0, "error": "total_dti cannot be negativ" },
+        { "field": "employment_months", "operator": "<", "value": 0, "error": "negativ employment months is not possible"}
+    ],
+
+    "hard_stops": [
+        { "field": "age", "operator": "<", "value": 18, "outcome": "DECLINED", "reason": "The minimum age is 18" },
+        { "field": "residual_income_after_loan", "operator": "<=", "value": "100", "outcome": "DECLINED", "reason": "Insufficient residual income"},
+        { "field": "total_dti", "operator": ">", "value": 0.8, "outcome": "DECLINED", "reason": "Depth to income ratio is too large" },
+        { "field": "reserve_coverage_months", "operator": ">", "outcome": "DECLINED", "reason": "Depths are to height"}
+    ],
+
+    "scoring_table": {
+        "target_field": "risk_score",
+        "factors": [
+            {
+                "field": "total_dti",
+                "tiers": [
+                    { "operator": "<=", "value": 0.30, "points": 0 },
+                    { "operator": "<=", "value": 0.40, "points": 10 },
+                    { "operator": "<=", "value": 0.50, "points": 25 },
+                    { "operator": ">", "value": 0.50, "points": 50 }
+                ]
+            },
+            {
+                "field": "residual_income_after_loan",
+                "tiers": [
+                    { "operator": ">=", "value": 800, "points": 0 },
+                    { "operator": ">=", "value": 500, "points": 10 },
+                    { "operator": ">=", "value": 250, "points": 25 },
+                    { "operator": "<", "value": 250, "points": 50 }
+                ]
+            },
+            {
+                "field": "reserve_coverage_months",
+                "tiers": [
+                    { "operator": ">=", "value": 6, "points": 0 },
+                    { "operator": ">=", "value": 3, "points": 10 },
+                    { "operator": ">=", "value": 1, "points": 25 },
+                    { "operator": "<", "value": 1, "points": 50 }
+                ]
+            },
+            {
+                "field": "employment_months",
+                "tiers": [
+                    { "operator": ">=", "value": 24, "points": 0 },
+                    { "operator": ">=", "value": 12, "points": 10 },
+                    { "operator": ">=", "value": 6, "points": 25 },
+                    { "operator": "<", "value": 6, "points": 50 }
+                ]
+            },
+            {
+                "field": "age",
+                "tiers": [
+                    { "operator": ">=", "value": 70, "points": 50 },
+                    { "operator": ">=", "value": 60, "points": 30 },
+                    { "operator": ">=", "value": 30, "points": 0 },
+                    { "operator": ">=", "value": 25, "points": 15 }
+                ]
+            }
+        ]
+    },
+
+    "decisions": {
+        "default_outcome": "DECLINED",
+        "rules": [
+            {
+                "outcome": "APPROVED",
+                "logic": "AND",
+                "conditions": [
+                    { "field": "risk_score", "operator": "<=", "value": 100 },
+                    { "field": "total_dti", "operator": "<=", "value": 0.40 }
+                ]
+            },
+            {
+                "outcome": "REVIEW",
+                "logic": "AND",
+                "conditions": [
+                    { "field": "risk_score", "operator": "<=", "value": 200 },
+                    { "field": "residual_income_after_loan", "operator": ">=", "value": 500 }
+                ]
+            }
+        ]
+    }
+}

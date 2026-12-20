@@ -4,7 +4,7 @@
     "name": "Scoring Model 1",
     "id": "sm-v010",
     
-    "required_data": [
+    "required_fields": [
         "total_dti",
         "residual_income_after_loan"
     ],
