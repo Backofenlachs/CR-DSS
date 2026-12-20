@@ -14,7 +14,7 @@ def run_score(data: dict) -> dict:
     score = ScoringService()
     dm = MetricDependencyResolver()
 
-    APLID = sys.argv[1] # ApplicantId
+    #APLID = sys.argv[1] # ApplicantId
 
     #data_dir = Path(__file__).resolve().parent.parent / 'data'
     #loan_request_file = APLID  + '_loan-request.json'
@@ -44,6 +44,8 @@ def run_score(data: dict) -> dict:
     ScoringData = CALCULATION_RESULT.copy()
     for required_input in DEPENDENCY_PLAN.scoring_required_inputs:
         ScoringData[required_input] = APPLICANT_DATA[required_input]
+
+    print("cool")
 
     # Scoring
     SCORE_RESULT = score.evaluate(ScoringData)
