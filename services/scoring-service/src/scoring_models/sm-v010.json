@@ -9,25 +9,26 @@
         "residual_income_after_loan"
     ],
 
-    "default_outcome": "DECLINED",
-    
-    "rules": [
-        {
-            "outcome": "APPROVED",
-            "logic": "AND",
-            "conditions": [
-                { "field": "total_dti", "operator": "<=", "value": 0.35 },
-                { "field": "residual_income_after_loan", "operator": ">=", "value": 500 }
-            ]
-        },
+    "decisions": {
+        "default_outcome": "DECLINED",
+        "rules": [
+            {
+                "outcome": "APPROVED",
+                "logic": "AND",
+                "conditions": [
+                    { "field": "total_dti", "operator": "<=", "value": 0.35 },
+                    { "field": "residual_income_after_loan", "operator": ">=", "value": 500 }
+                ]
+            },
 
-        {
-            "outcome": "REVIEW",
-            "logic": "AND",
-            "conditions": [
-                { "field": "total_dti", "operator": "<=", "value": 0.35 },
-                { "field": "residual_income_after_loan", "operator": ">=", "value": 250 }
-            ]
-        }
-    ]
+            {
+                "outcome": "REVIEW",
+                "logic": "AND",
+                "conditions": [
+                    { "field": "total_dti", "operator": "<=", "value": 0.35 },
+                    { "field": "residual_income_after_loan", "operator": ">=", "value": 250 }
+                ]
+            }
+        ]
+    }
 }

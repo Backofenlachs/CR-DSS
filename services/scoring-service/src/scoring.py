@@ -45,8 +45,6 @@ def run_score(data: dict) -> dict:
     for required_input in DEPENDENCY_PLAN.scoring_required_inputs:
         ScoringData[required_input] = APPLICANT_DATA[required_input]
 
-    print("cool")
-
     # Scoring
     SCORE_RESULT = score.evaluate(ScoringData)
 
