@@ -28,7 +28,7 @@ class DynamicScoringModel:
         # TODO: validate injected configuration
 
         # TEMP: Load from file
-        with open(Path(__file__).resolve().parent/'sm-v010.json', 'r', encoding='utf-8') as f:
+        with open(Path(__file__).resolve().parent/'sm-v020.json', 'r', encoding='utf-8') as f:
             raw_config = json.load(f)
 
         #self.validate_config(config)
@@ -41,27 +41,30 @@ class DynamicScoringModel:
 
 
     def evaluate(self, data: dict) -> str:
+        # TODO: validate the result returned by each pipeline step.
+        # TODO: decide on the return type of evaluate() for error cases (Result vs. exception)
 
-        # TODO: validate Required fields exist in data
         #self.validate_required_fields()
         
         #self.check_validations()
         
         #self.check_hard_stops()
 
-        #scoring = self.apply_scoring_tabel()
+        table_result = self.apply_scoring_tabel(self.config.scoring_table, data)
+
+        data.update(table_result.value)
 
         decision_result = self.apply_decisions(self.config.decisions, data)
 
         return decision_result.value
 
     def validate_config(self, config):
+        # TODO: define config rules and validate model configuration
         pass
 
     def validate_required_fields(self, data):
+        # TODO: validate Required fields exist in data
         pass
-
-
 
     def check_validations(self, validations: list[ScoreConfValidation]) -> Result[None]:
         pass
@@ -71,8 +74,27 @@ class DynamicScoringModel:
         pass
 
 
-    def apply_scoring_tabel(self, scoring_table: ScoreConfTable) -> Result[dict[str, float]]:
-        pass
+    def apply_scoring_tabel(self, scoring_table: ScoreConfTable, data: dict) -> Result[dict[str, float]]:
+        factor_points: dict[str, int] = {}
+
+        # TODO: clarify what happens when no tier matches
+
+        for factor in scoring_table.factors:
+            field_val = data[factor.field]
+
+            for tier in factor.tiers:
+                op_func = OPERATORS[tier.operator]
+
+                if op_func(field_val, tier.value):
+                    factor_points[factor.field] = tier.points
+                    break
+
+        total_score = sum(factor_points.values())
+
+        return Result(
+            status=ResultStatus.SUCCESS,
+            value={scoring_table.target_field: total_score}
+        )
 
     def apply_decisions(self, decisions: ScoreConfDecisions, data: dict) -> Result[ScoreOutcome]:
         for rule in decisions.rules:
@@ -101,12 +123,29 @@ class DynamicScoringModel:
     def parse_config(self, config: dict) -> ScoreConfig:
 
         decisions = config["decisions"]
+        scoring_table = config["scoring_table"]
 
         return ScoreConfig(
             type=config["type"],
             name=config["name"],
             id=config["id"],
             required_fields=config["required_fields"],
+
+            scoring_table=ScoreConfTable(
+                target_field=scoring_table["target_field"],
+                factors=[
+                    ScoreConfFactor(
+                        field=factor["field"],
+                        tiers=[
+                            ScoreConfTier(
+                                operator=ScoreOperator(tier["operator"]),
+                                value=tier["value"],
+                                points=tier["points"]
+                            ) for tier in factor["tiers"]
+                        ]
+                    ) for factor in scoring_table["factors"]
+                ]
+            ),
 
             decisions=ScoreConfDecisions(
                 default_outcome=ScoreOutcome(
