@@ -20,9 +20,9 @@
 
     "hard_stops": [
         { "field": "age", "operator": "<", "value": 18, "outcome": "DECLINED", "reason": "The minimum age is 18" },
-        { "field": "residual_income_after_loan", "operator": "<=", "value": "100", "outcome": "DECLINED", "reason": "Insufficient residual income"},
+        { "field": "residual_income_after_loan", "operator": "<=", "value": 100, "outcome": "DECLINED", "reason": "Insufficient residual income"},
         { "field": "total_dti", "operator": ">", "value": 0.8, "outcome": "DECLINED", "reason": "Depth to income ratio is too large" },
-        { "field": "reserve_coverage_months", "operator": ">", "outcome": "DECLINED", "reason": "Depths are to height"}
+        { "field": "reserve_coverage_months", "operator": "<", "value": 0, "outcome": "DECLINED", "reason": "Depths are to height"}
     ],
 
     "scoring_table": {

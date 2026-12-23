@@ -48,11 +48,18 @@ class DynamicScoringModel:
         
         #self.check_validations()
         
-        #self.check_hard_stops()
+        if self.config.hard_stops:
+            stop_result = self.check_hard_stops(self.config.hard_stops, data)
 
-        table_result = self.apply_scoring_tabel(self.config.scoring_table, data)
+            if (stop_result.value != None):
+                return stop_result.value
 
-        data.update(table_result.value)
+
+        if self.config.scoring_table:
+            table_result = self.apply_scoring_tabel(self.config.scoring_table, data)
+
+            data.update(table_result.value)
+
 
         decision_result = self.apply_decisions(self.config.decisions, data)
 
@@ -70,9 +77,22 @@ class DynamicScoringModel:
         pass
 
 
-    def check_hard_stops(self, hard_stops: list[ScoreConfHardStop]) -> Result[ScoreResult]:
-        pass
+    def check_hard_stops(self, hard_stops: list[ScoreConfHardStop], data: dict) -> Result[ScoreOutcome]:
 
+        for stop in hard_stops:
+            field_val = data[stop.field]
+            op_func = OPERATORS[stop.operator]
+
+            if op_func(field_val, stop.value):
+                return Result(
+                    status=ResultStatus.SUCCESS,
+                    value=stop.outcome
+                )
+
+        return Result(
+            status=ResultStatus.SUCCESS,
+            value=None
+        )
 
     def apply_scoring_tabel(self, scoring_table: ScoreConfTable, data: dict) -> Result[dict[str, float]]:
         factor_points: dict[str, int] = {}
@@ -123,7 +143,6 @@ class DynamicScoringModel:
     def parse_config(self, config: dict) -> ScoreConfig:
 
         decisions = config["decisions"]
-        scoring_table = config["scoring_table"]
 
         return ScoreConfig(
             type=config["type"],
@@ -131,8 +150,22 @@ class DynamicScoringModel:
             id=config["id"],
             required_fields=config["required_fields"],
 
+
+
+            # optional hard stops
+            hard_stops=[
+                ScoreConfHardStop(
+                    field=stop["field"],
+                    operator=ScoreOperator(stop["operator"]),
+                    value=stop["value"],
+                    outcome=stop["outcome"],
+                    reason=stop["reason"]
+                ) for stop in config["hard_stops"]
+            ] if config.get("hard_stops") is not None else None,
+
+            # Optional scoring table
             scoring_table=ScoreConfTable(
-                target_field=scoring_table["target_field"],
+                target_field=config["scoring_table"]["target_field"],
                 factors=[
                     ScoreConfFactor(
                         field=factor["field"],
@@ -143,9 +176,9 @@ class DynamicScoringModel:
                                 points=tier["points"]
                             ) for tier in factor["tiers"]
                         ]
-                    ) for factor in scoring_table["factors"]
+                    ) for factor in config["scoring_table"]["factors"]
                 ]
-            ),
+            ) if config.get("scoring_table") is not None else None,
 
             decisions=ScoreConfDecisions(
                 default_outcome=ScoreOutcome(
