@@ -21,15 +21,11 @@ class DynamicScoringModel:
 
     REQUIRED_DATA: list[str] = []
 
-    def __init__(self):
+    def __init__(self, raw_config: any):
         print("create DynamicScoring model")
 
         # TODO: inject configuration
         # TODO: validate injected configuration
-
-        # TEMP: Load from file
-        with open(Path(__file__).resolve().parent/'sm-v020.json', 'r', encoding='utf-8') as f:
-            raw_config = json.load(f)
 
         #self.validate_config(config)
 

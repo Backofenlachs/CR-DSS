@@ -1,3 +1,4 @@
+# legacy
 class ScoringModel2: 
 
     REQUIRED_DATA = [
