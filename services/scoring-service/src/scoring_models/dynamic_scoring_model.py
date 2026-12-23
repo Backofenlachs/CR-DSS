@@ -46,8 +46,13 @@ class DynamicScoringModel:
 
         #self.validate_required_fields()
         
-        #self.check_validations()
-        
+        if self.config.validations:
+            vali_result = self.check_validations(self.config.validations, data)
+
+            if vali_result.status is ResultStatus.ERROR:
+                return vali_result.error
+
+
         if self.config.hard_stops:
             stop_result = self.check_hard_stops(self.config.hard_stops, data)
 
@@ -65,6 +70,8 @@ class DynamicScoringModel:
 
         return decision_result.value
 
+
+
     def validate_config(self, config):
         # TODO: define config rules and validate model configuration
         pass
@@ -73,8 +80,24 @@ class DynamicScoringModel:
         # TODO: validate Required fields exist in data
         pass
 
-    def check_validations(self, validations: list[ScoreConfValidation]) -> Result[None]:
-        pass
+    def check_validations(self, validations: list[ScoreConfValidation], data: dict) -> Result[None]:
+
+        for validation in validations:
+            field_val = data[validation.field]
+            op_func = OPERATORS[validation.operator]
+
+            if op_func(field_val, validation.value):
+                return Result(
+                    status=ResultStatus.ERROR,
+                    value=None,
+                    error=validation.error
+                )
+
+        return Result(
+            status=ResultStatus.SUCCESS,
+            value=None,
+            error=None
+        )
 
 
     def check_hard_stops(self, hard_stops: list[ScoreConfHardStop], data: dict) -> Result[ScoreOutcome]:
@@ -150,7 +173,15 @@ class DynamicScoringModel:
             id=config["id"],
             required_fields=config["required_fields"],
 
-
+            # optional validations
+            validations=[
+                ScoreConfValidation(
+                    field=validation["field"],
+                    operator=ScoreOperator(validation["operator"]),
+                    value=validation["value"],
+                    error=validation["error"]
+                ) for validation in config["validations"]
+            ] if config.get("validations") is not None else None,
 
             # optional hard stops
             hard_stops=[
@@ -180,6 +211,7 @@ class DynamicScoringModel:
                 ]
             ) if config.get("scoring_table") is not None else None,
 
+            # every configuration must have a decisions section
             decisions=ScoreConfDecisions(
                 default_outcome=ScoreOutcome(
                     decisions["default_outcome"]
