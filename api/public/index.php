@@ -16,17 +16,22 @@ $app->get('/', function (Request $request, Response $response): Response {
 
     return $response;
 });
-$app->post('/api/risk-assessment', function (Request $request, Response $response): Response {
+$app->post('/api/v1/risk-assessment', function (Request $request, Response $response): Response {
+    // TODO: validate body data
     $body = json_decode((string) $request->getBody(), true);
-    $applicantData = $body['data'] ?? [];
+    $applicant_data = $body['data'] ?? [];
+
+    $scoring_model = $applicant_data['scoring_model'];
+    unset($applicant_data['scoring_model']);
 
     $applicantId = createAPLID();
-    $finalApplicantData = enrichApplicantData($applicantData, $applicantId);
+    $finalApplicantData = enrichApplicantData($applicant_data, $applicantId);
+
 
     try {
         $client = new Client();
 
-        $scoring_response = $client->request('POST', 'http://localhost:8082/evaluate', [
+        $scoring_response = $client->request('POST', "http://localhost:8082/v1/models/{$scoring_model}/evaluate", [
             'headers' => [
                 'Accept' => 'application/json',
             ],
@@ -57,6 +62,12 @@ $app->post('/api/risk-assessment', function (Request $request, Response $respons
     return $response
         ->withHeader('Content-Type', 'application/json')
         ->withHeader('Access-Control-Allow-Origin', '*');
+});
+
+$app->get('/api/v1/scoring-models', function (Request $request, Response $response) {
+});
+
+$app->get('/api/v1/scoring-models/{model_version}/configuration', function (Request $request, Response $response) {
 });
 
 $app->options('/{routes:.*}', function (Request $request, Response $response): Response {

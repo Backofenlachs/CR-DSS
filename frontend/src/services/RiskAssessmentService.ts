@@ -44,7 +44,7 @@ export interface RiskAssessmentResult {
     result: string
 }
 
-const RISK_ASSESSMENT_ENDPOINT = "http://localhost:8000/api/risk-assessment"
+const RISK_ASSESSMENT_ENDPOINT = "http://localhost:8000/api/v1/risk-assessment"
 
 
 export const RiskAssessmentService = {
@@ -72,8 +72,6 @@ export const RiskAssessmentService = {
     }
 
 }
-
-
 
 
 // ================== Dummy Data =====================

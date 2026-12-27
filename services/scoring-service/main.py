@@ -13,7 +13,7 @@ async def get_root():
 
 
 @app.post("/v1/models/{model_version}/evaluate")
-async def post_score(model_version: str, data: dict):
+async def post_evaluate(model_version: str, data: dict):
 
     if model_version not in ScoringService.SCORING_MODEL_REGISTRY:
         raise HTTPException(
@@ -26,7 +26,7 @@ async def post_score(model_version: str, data: dict):
 
 @app.get("/v1/models/{model_version}/configuration")
 async def get_configuration(model_version: str):
-    # TODO: dont return full configuration file
+    # TODO: dont expose scoring rules from configuration files
     if model_version not in ScoringService.SCORING_MODEL_REGISTRY:
         raise HTTPException(
             status_code=404,
