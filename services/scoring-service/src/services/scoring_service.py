@@ -41,3 +41,10 @@ class ScoringService:
             )
 
         return self.activeModel.evaluate(data)
+
+    @staticmethod
+    def get_configuration(scoring_model_name):
+        with open(ScoringService.SCORING_MODEL_DIR / ScoringService.SCORING_MODEL_REGISTRY[scoring_model_name], 'r', encoding='utf-8') as f:
+            config = json.load(f)
+
+        return config

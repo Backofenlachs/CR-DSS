@@ -7,7 +7,7 @@ from services.scoring_service import ScoringService
 
 from dependency.metric_dependency_resolver import MetricDependencyResolver
 
-def run_score(data: dict) -> dict:
+def run_score(data: dict, mode_version: str) -> dict:
     # Services
     io = IOHandler()
     calc = CalculationService()
@@ -24,7 +24,7 @@ def run_score(data: dict) -> dict:
     APPLICANT_DATA = data  
 
     # validate and select Scoring Model
-    score.select(APPLICANT_DATA["scoring_model"])
+    score.select(mode_version)
     
     
     # resolve Metric Dependencies

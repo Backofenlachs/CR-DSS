@@ -24,6 +24,8 @@ LANGUAGES = {
     ".css": "CSS",
     ".html": "HTML",
     ".md": "Markdown",
+    ".cpp": "C++",
+    ".h": "C Header"
 }
 
 stats = defaultdict(lambda: {

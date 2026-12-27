@@ -24,7 +24,6 @@ class DynamicScoringModel:
     def __init__(self, raw_config: any):
         print("create DynamicScoring model")
 
-        # TODO: inject configuration
         # TODO: validate injected configuration
 
         #self.validate_config(config)
@@ -77,7 +76,6 @@ class DynamicScoringModel:
         pass
 
     def check_validations(self, validations: list[ScoreConfValidation], data: dict) -> Result[None]:
-
         for validation in validations:
             field_val = data[validation.field]
             op_func = OPERATORS[validation.operator]
