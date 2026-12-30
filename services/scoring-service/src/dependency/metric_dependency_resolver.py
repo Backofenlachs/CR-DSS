@@ -27,7 +27,7 @@ class MetricDependencyResolver:
         # resolve metrics dependencies
 
         levels :LevelPlan = self.planLevels(required_metrics, metrics_registry)
-        
+ 
         return MetricDependencyPlan(
             calculation_plan = list(reversed(levels.calculation_plan)),
             required_inputs = required_inputs + levels.required_inputs,

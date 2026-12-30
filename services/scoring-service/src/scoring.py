@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 from services.calculation_service import CalculationService
@@ -7,24 +6,24 @@ from services.scoring_service import ScoringService
 
 from dependency.metric_dependency_resolver import MetricDependencyResolver
 
-if __name__ == "__main__":
+def run_score(data: dict, mode_version: str) -> dict:
     # Services
     io = IOHandler()
     calc = CalculationService()
     score = ScoringService()
     dm = MetricDependencyResolver()
 
-    APLID = sys.argv[1] # ApplicantId
+    #APLID = sys.argv[1] # ApplicantId
 
-    data_dir = Path(__file__).resolve().parent.parent / 'data'
-    loan_request_file = APLID  + '_loan-request.json'
-    loan_result_file = APLID + '_loan-result.json'
+    #data_dir = Path(__file__).resolve().parent.parent / 'data'
+    #loan_request_file = APLID  + '_loan-request.json'
+    #loan_result_file = APLID + '_loan-result.json'
 
     # read Input
-    APPLICANT_DATA = io.json_IO_read(data_dir / loan_request_file);  
+    APPLICANT_DATA = data  
 
     # validate and select Scoring Model
-    score.select(APPLICANT_DATA["scoring_model"])
+    score.select(mode_version)
     
     
     # resolve Metric Dependencies
@@ -56,5 +55,26 @@ if __name__ == "__main__":
     }
 
     # Write Output
-    io.json_IO_write(data_dir / loan_result_file, applicant_result)
-    print(f"Risk Assessment Decision: {SCORE_RESULT}")    
+    print(f"Risk Assessment Decision: {SCORE_RESULT}")      
+
+    return applicant_result
+
+
+def resolve_required_inputs(model_version: str) -> dict:
+    
+    score = ScoringService()
+    dm = MetricDependencyResolver()
+    calc = CalculationService()
+
+
+    score.select(model_version)
+
+    DEPENDENCY_PLAN = dm.buildDependencyPlan(score.getRequiredData(), calc.metrics_registry)
+
+    required_inputs = DEPENDENCY_PLAN.required_inputs
+
+
+    return {
+        "type": "scoring_input_shema",
+        "required_inputs": required_inputs
+    }

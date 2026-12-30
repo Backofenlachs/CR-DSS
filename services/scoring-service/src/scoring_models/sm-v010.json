@@ -1,0 +1,36 @@
+{
+    "type": "scoring_model_configuration",
+    
+    "name": "Scoring Model 1",
+    "id": "sm-v010",
+
+    "description": "First scoring model",
+    
+    "required_fields": [
+        "total_dti",
+        "residual_income_after_loan"
+    ],
+
+    "decisions": {
+        "default_outcome": "DECLINED",
+        "rules": [
+            {
+                "outcome": "APPROVED",
+                "logic": "AND",
+                "conditions": [
+                    { "field": "total_dti", "operator": "<=", "value": 0.35 },
+                    { "field": "residual_income_after_loan", "operator": ">=", "value": 500 }
+                ]
+            },
+
+            {
+                "outcome": "REVIEW",
+                "logic": "AND",
+                "conditions": [
+                    { "field": "total_dti", "operator": "<=", "value": 0.35 },
+                    { "field": "residual_income_after_loan", "operator": ">=", "value": 250 }
+                ]
+            }
+        ]
+    }
+}

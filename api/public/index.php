@@ -4,6 +4,9 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Factory\AppFactory;
 
+use CRDSS\API\Clients\ScoringClient;
+
+
 require __DIR__ . '/../vendor/autoload.php';
 
 $app = AppFactory::create();
@@ -15,46 +18,102 @@ $app->get('/', function (Request $request, Response $response): Response {
     return $response;
 });
 
-$app->post('/api/risk-assessment', function (Request $request, Response $response): Response {
+$app->post('/api/v1/risk-assessment', function (Request $request, Response $response): Response {
+    // TODO: validate body data
     $body = json_decode((string) $request->getBody(), true);
+    $applicant_data = $body['data'] ?? [];
 
-    $applicantData = $body['data'];
-    // error_log(print_r($applicantData, true));
+    $scoring_model = $applicant_data['scoring_model'];
+    unset($applicant_data['scoring_model']);
 
     $applicantId = createAPLID();
-    $dataDir = '../../data/';
+    $final_data = enrichApplicantData($applicant_data, $applicantId);
 
-    // ========== Loan Request ==========
-    $requestFileName = $applicantId.'_loan-request.json';
-
-    $finalApplicantData = enrichApplicantData($applicantData, $applicantId);
-    $jsonData = json_encode($finalApplicantData, JSON_PRETTY_PRINT);    // data in jsonData formating
-    
 
     try {
-        file_put_contents($dataDir.$requestFileName, $jsonData); 
-    } catch(Throwable $th) {
-        throw new Exception('Writing data Failed');
-    }
+        $client = new ScoringClient();
 
-    exec('python3 ../../src/main.py '.escapeshellarg($applicantId), $output_array, $exicCode);
-    // ========== Loan Result ==========
-    $resultFileName = $applicantId.'_loan-result.json';
-    
-    try {
-        $jsonResultData = file_get_contents($dataDir.$resultFileName);
-    } catch(Throwable $th) {
-        throw new Exception('Reading result Data Failed');
+        $scoring_response = $client->evaluate($scoring_model, $final_data);
+
+        $scoring_result = $scoring_response['body'];
+
+    } catch (\Throwable $th) {
+        error_log('Scoring-Request fehlgeschlagen: ' . $th->getMessage());
+        throw new \Exception('Writing data failed: ' . $th->getMessage());
     }
-    $resultContent = json_decode($jsonResultData);
 
 
     $data = [
         'meta' => [
-            'success' => true,
+            'success'   => true,
             'timestamp' => date(DATE_ATOM)
         ],
-        'data' => $resultContent
+        'data' => $scoring_result 
+    ];
+
+    $response->getBody()->write(json_encode($data));
+
+    return $response
+        ->withHeader('Content-Type', 'application/json')
+        ->withHeader('Access-Control-Allow-Origin', '*');
+});
+
+$app->get('/api/v1/scoring-models', function (Request $request, Response $response) {
+
+    try {
+        $client = new ScoringClient();
+
+        $scoring_response = $client->get_models();
+
+        $scoring_result = $scoring_response['body'];
+
+    } catch (\Throwable $th) {
+        error_log('Scoring-Request fehlgeschlagen: ' . $th->getMessage());
+        throw new \Exception('Writing data failed: ' . $th->getMessage());
+    }
+
+    $data = [
+        'meta' => [
+            'success'   => true,
+            'timestamp' => date(DATE_ATOM)
+        ],
+        'data' => $scoring_result 
+    ];
+
+    $response->getBody()->write(json_encode($data));
+
+    return $response
+        ->withHeader('Content-Type', 'application/json')
+        ->withHeader('Access-Control-Allow-Origin', '*');
+});
+
+$app->get('/api/v1/scoring-models/{model_version}/configuration', function (Request $request, Response $response, array $args) {
+    
+    $model_version = $args['model_version'];
+
+    if (!preg_match('/^[a-zA-Z0-9._-]+$/', $model_version)) {
+        
+        throw new \Exception('no spezial character in model_version allowed');
+    }
+
+    try {
+        $client = new ScoringClient();
+
+        $scoring_response = $client->get_required_inputs($model_version);
+
+        $scoring_result = $scoring_response['body'];
+
+    } catch (\Throwable $th) {
+        error_log('Scoring-Request fehlgeschlagen: ' . $th->getMessage());
+        throw new \Exception('Writing data failed: ' . $th->getMessage());
+    }
+
+    $data = [
+        'meta' => [
+            'success'   => true,
+            'timestamp' => date(DATE_ATOM)
+        ],
+        'data' => $scoring_result 
     ];
 
     $response->getBody()->write(json_encode($data));
@@ -83,7 +142,8 @@ function enrichApplicantData(array $data, string $applicantId): array {
 }   
 
 
-// TEMP: UUIDv4 for applicant id to await raceConditions
+// TEMP: UUIDv4 implementation
+// TODO: switch to UUIDv7
 function createAPLID() {
     $uuidv4 = sprintf( '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
         random_int(0, 0xffff),
