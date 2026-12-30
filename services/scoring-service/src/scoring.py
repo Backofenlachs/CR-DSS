@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 
 from services.calculation_service import CalculationService
@@ -59,3 +58,23 @@ def run_score(data: dict, mode_version: str) -> dict:
     print(f"Risk Assessment Decision: {SCORE_RESULT}")      
 
     return applicant_result
+
+
+def resolve_required_inputs(model_version: str) -> dict:
+    
+    score = ScoringService()
+    dm = MetricDependencyResolver()
+    calc = CalculationService()
+
+
+    score.select(model_version)
+
+    DEPENDENCY_PLAN = dm.buildDependencyPlan(score.getRequiredData(), calc.metrics_registry)
+
+    required_inputs = DEPENDENCY_PLAN.required_inputs
+
+
+    return {
+        "type": "scoring_input_shema",
+        "required_inputs": required_inputs
+    }

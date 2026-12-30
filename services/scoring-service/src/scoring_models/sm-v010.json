@@ -3,6 +3,8 @@
     
     "name": "Scoring Model 1",
     "id": "sm-v010",
+
+    "description": "First scoring model",
     
     "required_fields": [
         "total_dti",

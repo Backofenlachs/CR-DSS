@@ -4,6 +4,8 @@
     "name": "Scoring Model 2",
     "id": "sm-v020",
 
+    "description": "some infos about scoring model 2",
+
     "required_fields": [
         "employment_months",
         "age",
